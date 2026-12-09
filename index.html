@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Світло</title>
-<meta name="theme-color" content="#14161f">
+<meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14161f" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -17,7 +18,8 @@
    PICTURE: кругла "лампа" зі станом і таймером + 24-годинна стрічка
    COLOUR: нічний графіт, тепле жовте світло, холодний сірий для "нема"
    TYPE/LAYOUT: Unbounded для цифр, Onest для тексту; одна колонка до 560px */
-:root{color-scheme:dark;--bg:#14161f;--card:#1d2030;--line:#2b2f44;--ink:#f3f1ea;--mut:#9aa0b8;--on:#ffd23f;--off:#4a5070;--off2:#6b7194}
+:root{color-scheme:light;--bg:#f4f2ec;--card:#fff;--line:#e2dfd5;--ink:#1a1c25;--mut:#6a6f82;--on:#ffcc1f;--onink:#9a6a00;--off:#3f4560;--offbg:#e9e8f1;--offink:#2c3150;--glow:rgba(255,204,31,.55);--demobg:#fff3c4;--demoink:#6b4c00}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14161f;--card:#1d2030;--line:#2b2f44;--ink:#f3f1ea;--mut:#9aa0b8;--on:#ffd23f;--onink:#ffd23f;--off:#4a5070;--offbg:#252939;--offink:#e6e8f5;--glow:rgba(255,210,63,.6);--demobg:#3a2f0a;--demoink:#ffe28a}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
@@ -45,9 +47,10 @@ button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 .status{margin-top:18px;border-radius:24px;padding:24px 20px;background:var(--card);display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;border:1px solid var(--line)}
 .bulb{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:var(--off);transition:.4s}
 .bulb svg{width:46px;height:46px}
-.on .bulb{background:var(--on);box-shadow:0 0 60px -6px var(--on)}
+.bulb path{fill:#fff;transition:.4s}.on .bulb path{fill:#1a1600}
+.on .bulb{background:var(--on);box-shadow:0 0 60px -6px var(--glow)}
 .state{font:800 clamp(22px,6vw,30px)/1.05 Unbounded,sans-serif}
-.on .state{color:var(--on)}
+.on .state{color:var(--onink)}
 .until{color:var(--mut);margin-top:6px}
 .count{font:600 clamp(26px,8vw,36px)/1 Unbounded,sans-serif;margin-top:8px;font-variant-numeric:tabular-nums}
 </style>
@@ -59,12 +62,19 @@ button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .bar{position:relative;height:44px;border-radius:12px;background:var(--on);overflow:hidden}
 .bar i{position:absolute;top:0;bottom:0;background:var(--off)}
-.bar b{position:absolute;top:-4px;bottom:-4px;width:3px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--bg)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--card)}
 .ticks{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:4px}
-.list{list-style:none;padding:0;margin:14px 0 0}
-.list li{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
-.list .t{font:600 18px Unbounded,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
-.list .d{color:var(--mut);white-space:nowrap}
+.list{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.list li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--offbg);color:var(--offink);transition:.3s}
+.list .ic{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--off);color:var(--off)}
+.list .ic svg{width:20px;height:20px}
+.list .t{flex:1;font:600 clamp(16px,4.6vw,19px) Unbounded,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.list .d{white-space:nowrap;font-size:14px;font-weight:500;padding:5px 11px;border-radius:99px;background:var(--card);color:var(--mut)}
+.list li.now{background:var(--off);color:#fff;box-shadow:0 10px 24px -12px var(--off)}
+.list li.now .ic{background:#5d6488;color:#5d6488}
+.list li.now .d{background:var(--on);color:#1a1600;font-weight:700}
+.list li.past{opacity:.45}
+.list li.past .t{text-decoration:line-through;text-decoration-thickness:2px}
 .empty{color:var(--mut);padding:14px 0}
 </style>
 <div class="tabs" id="tabs" role="tablist"></div>
@@ -74,13 +84,13 @@ button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 .all{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:center;font-weight:700;font-size:14px}
 .row .bar{height:20px;border-radius:6px}
-.row.me{color:var(--on)}
+.row.me{color:var(--onink)}
 .legend{display:flex;gap:16px;color:var(--mut);font-size:13px;margin-top:10px}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--on)}
 .legend span+span::before{background:var(--off)}
 .meta{color:var(--mut);font-size:13px;margin-top:26px;line-height:1.6}
 .meta a{color:var(--ink)}
-.demo{background:#3a2f0a;color:#ffe28a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px;display:none}
+.demo{background:var(--demobg);color:var(--demoink);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px;display:none}
 .refresh{margin-top:12px;height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
 </style>
 <h2 id="allTitle">Усі групи</h2>
@@ -96,6 +106,7 @@ button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 // Якщо задеплоїш worker/worker.js - встав сюди адресу, напр. 'https://svitlo.твій-нік.workers.dev'
 const PROXY = '';
 const API = 'https://api.loe.lviv.ua/api/menu_items/';
+const OFF_ICON = '<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#fff"/><path d="M120 120 392 392" stroke="currentColor" stroke-width="84" stroke-linecap="round"/><path d="M120 120 392 392" stroke="#fff" stroke-width="34" stroke-linecap="round"/></svg>';
 const GROUPS = ['1.1','1.2','2.1','2.2','3.1','3.2','4.1','4.2','5.1','5.2','6.1','6.2'];
 // Збережена копія графіка за 08.12.2026 - показується лише якщо жодне джерело недоступне
 const DEMO = {fetchedAt:'2026-12-08T07:26:00+02:00',demo:true,
@@ -178,7 +189,9 @@ function render(){
     const r=d.groups[group];
     $('day').innerHTML=`<div class="bar">${barHTML(r,nMin)}</div><div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`+
       (!r?'<p class="empty">Для цієї групи в графіку немає даних.</p>':!r.length?'<p class="empty">Цього дня світло має бути весь день.</p>':
-      '<ul class="list">'+r.map(([a,b])=>`<li><span class="t">${esc(a)} - ${esc(b)}</span><span class="d">${dur(mins(b)-mins(a))}</span></li>`).join('')+'</ul>');
+      '<ul class="list">'+r.map(([a,b])=>{const A=mins(a),B=mins(b),st=nMin==null?'':nMin>=B?'past':nMin>=A?'now':'';
+        const lab=st==='now'?'ще '+dur(B-nMin):st==='past'?'минуло':dur(B-A);
+        return `<li class="${st}"><span class="ic">${OFF_ICON}</span><span class="t">${esc(a)} - ${esc(b)}</span><span class="d">${lab}</span></li>`}).join('')+'</ul>');
   } else $('day').innerHTML='';
   $('allTitle').textContent='Усі групи, '+d.label.toLowerCase();
   $('all').innerHTML=GROUPS.filter(g=>d.groups[g]).map(g=>`<div class="row${g===group?' me':''}"><span>${g}</span><div class="bar">${barHTML(d.groups[g],nMin)}</div></div>`).join('');
