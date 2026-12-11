@@ -28,28 +28,49 @@ export function parseRaw(html) {
   return Object.keys(out.groups).length ? out : null;
 }
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 async function getItem(id) {
-  const r = await fetch(API + id, {
-    headers: { Accept: 'application/ld+json, application/json', 'User-Agent': 'svitlo-family/1.0' }
-  });
-  if (!r.ok) throw new Error(`HTTP ${r.status} для ${id}`);
-  const j = await r.json();
-  return parseRaw(j.rawHtml || j.rawMobileHtml || '');
+  // Одна повторна спроба через 5 с, не більше: не навантажуємо сайт Львівобленерго
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(API + id, {
+        headers: { Accept: 'application/ld+json, application/json', 'User-Agent': 'svitlo-family/1.0' },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status} для ${id}`);
+      const j = await r.json();
+      return { ok: true, value: parseRaw(j.rawHtml || j.rawMobileHtml || '') };
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 0) await sleep(5000);
+    }
+  }
+  console.error('Не вдалося отримати', id, lastErr?.message);
+  return { ok: false, value: null };
 }
 
-async function main() {
+export async function main() {
+  let old = null;
+  try { old = JSON.parse(await readFile('data/schedule.json', 'utf8')); } catch {}
   const res = { fetchedAt: new Date().toISOString(), today: null, tomorrow: null };
-  for (const [k, id] of Object.entries(ITEMS)) res[k] = await getItem(id);
+  let okCount = 0;
+  for (const [k, id] of Object.entries(ITEMS)) {
+    const r = await getItem(id);
+    if (r.ok) { okCount++; res[k] = r.value; }
+    else res[k] = old?.[k] ?? null; // запит не вдався - лишаємо, що було
+  }
+  if (!okCount) throw new Error('API недоступне, старий файл не чіпаю');
   if (!res.today && !res.tomorrow) throw new Error('Порожня відповідь, старий файл не чіпаю');
   await mkdir('data', { recursive: true });
   // Не комітимо, якщо змінився лише час запиту
-  try {
-    const old = JSON.parse(await readFile('data/schedule.json', 'utf8'));
-    const same = JSON.stringify([old.today, old.tomorrow]) === JSON.stringify([res.today, res.tomorrow]);
-    if (same) { console.log('Без змін'); return; }
-  } catch {}
+  if (old && JSON.stringify([old.today, old.tomorrow]) === JSON.stringify([res.today, res.tomorrow])) {
+    console.log('Без змін');
+    return;
+  }
   await writeFile('data/schedule.json', JSON.stringify(res, null, 1));
-  console.log('Оновлено:', res.today?.date, res.tomorrow?.date);
+  console.log('Оновлено:', res.today?.date, res.today?.updated, '|', res.tomorrow?.date, res.tomorrow?.updated);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

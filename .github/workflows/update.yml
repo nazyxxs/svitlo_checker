@@ -2,7 +2,9 @@ name: Оновлення графіка
 
 on:
   schedule:
-    - cron: '*/20 * * * *'   # кожні ~20 хв (GitHub може запізнюватись)
+    # GitHub запускає розклад "як вийде": замість */20 реально бувало 3 запуски за 2 доби.
+    # Частіший розклад дає більше шансів. Це лише запасне джерело: головне - воркер (див. README).
+    - cron: '*/10 * * * *'
   workflow_dispatch:          # кнопка "Run workflow" вручну
   push:
     branches: [main]
@@ -18,6 +20,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
