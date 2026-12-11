@@ -217,5 +217,6 @@ export function isoWhen(iso, now = new Date()) {
   const k = kyiv(d), t = kyiv(now);
   if (k.date === t.date) return 'о ' + k.hm;
   if (k.date === kyivTomorrow(now)) return 'завтра о ' + k.hm;
+  if (k.date === kyiv(new Date(now.getTime() - 24 * 3600e3)).date) return 'вчора о ' + k.hm;
   return k.date.slice(0, 5) + ' о ' + k.hm;
 }

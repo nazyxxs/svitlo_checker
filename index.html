@@ -2,215 +2,264 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Світло</title>
-<meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14161f" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Графік відключень світла Львівобленерго для вашої адреси">
+<meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1118" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Onest:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: спокійний домашній прилад, читається з першого погляду
-   IDEA: лічильник / вимикач - великий стан "є / нема" і шкала доби
-   PICTURE: кругла "лампа" зі станом і таймером + 24-годинна стрічка
-   COLOUR: нічний графіт, тепле жовте світло, холодний сірий для "нема"
-   TYPE/LAYOUT: Unbounded для цифр, Onest для тексту; одна колонка до 560px */
-:root{color-scheme:light;--bg:#f4f2ec;--card:#fff;--line:#e2dfd5;--ink:#1a1c25;--mut:#6a6f82;--on:#ffcc1f;--onink:#9a6a00;--off:#3f4560;--offbg:#e9e8f1;--offink:#2c3150;--glow:rgba(255,204,31,.55);--demobg:#fff3c4;--demoink:#6b4c00}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14161f;--card:#1d2030;--line:#2b2f44;--ink:#f3f1ea;--mut:#9aa0b8;--on:#ffd23f;--onink:#ffd23f;--off:#4a5070;--offbg:#252939;--offink:#e6e8f5;--glow:rgba(255,210,63,.6);--demobg:#3a2f0a;--demoink:#ffe28a}}
+/* Спокійний домашній прилад: один великий стан зверху ("Світло є" / "Світла немає, буде о 18:00"),
+   під ним шкала доби. Жовтий = світло є, графітовий = відключення, червоний = аварія. */
+:root{
+  color-scheme:light;
+  --bg:#f5f3ee;--card:#fff;--line:#e6e2d8;--ink:#1b1d26;--mut:#6b7083;
+  --on:#ffd23f;--onInk:#8a5d00;--onSoft:#fff4cc;--track:#ffd54a;
+  --off:#394060;--offSoft:#e8e9f2;--offInk:#262b47;
+  --alarm:#d9442b;--alarmSoft:#fde6e1;--alarmInk:#8f2412;
+  --glow:rgba(255,200,40,.55);--shadow:0 10px 30px -18px rgba(20,22,40,.35);
+  --r:22px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0f1118;--card:#181b26;--line:#272b3b;--ink:#f2f0ea;--mut:#9298b0;
+  --on:#ffd23f;--onInk:#ffd23f;--onSoft:rgba(255,210,63,.12);--track:#e2b934;
+  --off:#4d5478;--offSoft:#21253a;--offInk:#e6e8f5;
+  --alarm:#ff6b4f;--alarmSoft:rgba(255,107,79,.13);--alarmInk:#ffb3a3;
+  --glow:rgba(255,210,63,.45);--shadow:0 14px 34px -20px rgba(0,0,0,.8);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    color-scheme:dark;
+    --bg:#0f1118;--card:#181b26;--line:#272b3b;--ink:#f2f0ea;--mut:#9298b0;
+    --on:#ffd23f;--onInk:#ffd23f;--onSoft:rgba(255,210,63,.12);--track:#e2b934;
+    --off:#4d5478;--offSoft:#21253a;--offInk:#e6e8f5;
+    --alarm:#ff6b4f;--alarmSoft:rgba(255,107,79,.13);--alarmInk:#ffb3a3;
+    --glow:rgba(255,210,63,.45);--shadow:0 14px 34px -20px rgba(0,0,0,.8);
+  }
+}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
-h1{font:800 20px/1 Unbounded,sans-serif;margin:6px 0 14px;display:flex;align-items:center;gap:8px}
-h2{font:600 15px/1.2 Unbounded,sans-serif;margin:26px 0 10px;color:var(--mut)}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Onest,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;transition:background .3s,color .3s}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 32px)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 var(--glow)}50%{box-shadow:0 0 44px 6px var(--glow)}}
+@keyframes ping{0%{transform:scale(.8);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Верх */
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:8px;font:800 19px/1 Unbounded,sans-serif;flex:none}
+.brand svg{width:24px;height:24px}
+.where{flex:1;display:flex;align-items:center;gap:6px;justify-content:flex-end;min-height:44px;padding:0 4px;color:var(--mut);font-size:14px;text-align:right}
+.where b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.where .g{flex:none;padding:3px 9px;border-radius:99px;background:var(--onSoft);color:var(--onInk);font-weight:700}
+.iconbtn{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+.iconbtn svg{width:22px;height:22px}
+
+/* Головний стан */
+.hero{position:relative;overflow:hidden;padding:22px 20px 18px;transition:background .5s,border-color .5s}
+.hero.on{background:linear-gradient(150deg,var(--onSoft),var(--card) 70%)}
+.hero.off{background:linear-gradient(150deg,var(--offSoft),var(--card) 75%)}
+.hero.alarm{background:linear-gradient(150deg,var(--alarmSoft),var(--card) 80%);border-color:var(--alarm)}
+.hero .head{display:flex;align-items:center;gap:16px}
+.bulb{flex:none;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--off);transition:background .5s,box-shadow .5s}
+.bulb svg{width:36px;height:36px}
+.bulb path{fill:#fff;transition:fill .5s}
+.on .bulb{background:var(--on);animation:pulse 3.2s ease-in-out infinite}
+.on .bulb path{fill:#1a1600}
+.alarm .bulb{background:var(--alarm)}
+.state{font:800 clamp(26px,7.4vw,34px)/1.05 Unbounded,sans-serif;letter-spacing:-.01em}
+.on .state{color:var(--onInk)}
+.alarm .state{color:var(--alarm);font-size:clamp(22px,6.2vw,28px)}
+.when{font:700 clamp(24px,7vw,32px)/1.15 Unbounded,sans-serif;margin:16px 0 0}
+.on .when{font-size:clamp(19px,5.4vw,24px)}
+.left{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
+.sub{color:var(--mut);margin:10px 0 0;font-size:15px}
+.reason{margin:10px 0 0;font-weight:600}
+.prog{height:8px;border-radius:99px;background:var(--line);margin-top:16px;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:inherit;background:var(--on);transition:width 1s}
+.fresh{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);color:var(--mut);font-size:13px}
+.fresh .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3bb273;margin-right:6px;vertical-align:1px}
+.fresh .dot.old{background:#e0a030}
+.fresh .dot.bad{background:var(--alarm)}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:700;margin-top:16px}
+.ghost{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
+.swap{animation:fade .45s ease both}
+
+/* Повідомлення */
+.notes{display:grid;gap:10px;margin-top:12px}
+.notes:empty{display:none}
+.note{padding:14px 16px;border-radius:18px;background:var(--alarmSoft);color:var(--alarmInk);font-size:15px;animation:rise .4s both}
+.note b{color:var(--ink)}
+.note.soft{background:var(--offSoft);color:var(--ink)}
+
+/* День */
+.day{margin-top:14px;padding:16px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--offSoft)}
+.seg button{flex:1;min-height:42px;border-radius:12px;font-weight:600;color:var(--mut);transition:background .25s,color .25s}
+.seg button[aria-selected=true],.seg button[aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 2px 8px -4px rgba(0,0,0,.4)}
+.seg button:disabled{opacity:.55;cursor:default}
+.tl{position:relative;margin:22px 0 6px}
+.track{position:relative;height:56px;border-radius:14px;background:var(--track);overflow:hidden}
+.track .hr{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.12)}
+.track .blk{position:absolute;top:0;bottom:0;background:var(--off);transform-origin:left;animation:grow .6s cubic-bezier(.2,.8,.2,1) both}
+.track .past{position:absolute;left:0;top:0;bottom:0;background:var(--card);opacity:.45;transition:width 1s}
+.nowm{position:absolute;top:-8px;bottom:-8px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink);transition:left 1s}
+.nowm::before,.nowm::after{content:"";position:absolute;left:50%;top:-5px;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:var(--ink)}
+.nowm::after{animation:ping 2s ease-out infinite}
+.ticks{position:relative;height:20px;margin-top:8px;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.list{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.list li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--offSoft);color:var(--offInk);transition:opacity .3s}
+.list .ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--off)}
+.list .ic svg{width:18px;height:18px}
+.list .t{flex:1;font:600 clamp(16px,4.6vw,19px) Unbounded,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.list .d{flex:none;white-space:nowrap;font-size:14px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--card);color:var(--mut)}
+.list li.now{background:var(--off);color:#fff}
+.list li.now .ic{background:rgba(255,255,255,.18)}
+.list li.now .d{background:var(--on);color:#1a1600}
+.list li.past{opacity:.45}
+.list li.past .t{text-decoration:line-through;text-decoration-thickness:2px}
+.empty{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--onSoft);color:var(--onInk);font-weight:600;margin-top:14px}
+.legend{display:flex;gap:16px;color:var(--mut);font-size:13px;margin-top:12px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;background:var(--track)}
+.legend span+span::before{background:var(--off)}
+
+/* Усі групи */
+details.all{margin-top:14px;padding:4px 16px}
+details.all summary{list-style:none;min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer}
+details.all summary::-webkit-details-marker{display:none}
+details.all summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .25s}
+details[open].all summary::after{transform:rotate(-135deg)}
+.rows{display:grid;gap:7px;padding:4px 0 16px;animation:fade .3s}
+.row{display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.row .track{height:20px;border-radius:6px}
+.row.me{color:var(--onInk)}
+.row.me .track{outline:2px solid var(--ink);outline-offset:1px}
+
+/* Низ */
+.meta{color:var(--mut);font-size:13px;margin:20px 4px 0;line-height:1.6}
+.meta a{color:var(--ink)}
+.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;margin-top:14px}
+.refresh svg{width:18px;height:18px}
+.refresh.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Налаштування */
+.sheet{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,6,12,.5);animation:fade .25s}
+.sheet[hidden]{display:none}
+.panel{width:100%;max-width:560px;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:26px 26px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 24px);animation:up .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.panel .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+.panel h2{font:800 20px/1.2 Unbounded,sans-serif;margin:0 0 6px}
+.panel h3{font:600 15px/1.2 Unbounded,sans-serif;margin:24px 0 10px;color:var(--mut)}
+.panel p{margin:6px 0;color:var(--mut);font-size:15px}
+.field{display:block;margin-top:12px;font-weight:600;font-size:15px}
+.field input{display:block;width:100%;margin-top:6px;min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:17px}
+.pick{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.pick:empty{display:none}
+.pick button{width:100%;text-align:left;min-height:48px;padding:8px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.pick button small{display:block;color:var(--mut)}
+.chosen{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;min-height:48px;padding:8px 14px;border-radius:12px;background:var(--onSoft);font-weight:600}
+.chosen small{display:block;color:var(--mut);font-weight:500}
+.chosen button{color:var(--mut);text-decoration:underline;font-weight:500;min-height:40px;flex:none}
+.msg{margin-top:12px;font-size:15px}
+.msg:empty{display:none}
+.msg.ok{color:#2f9a62;font-weight:600}
+.msg.err{color:var(--alarm)}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;min-height:52px;border-radius:16px;font-weight:700;margin-top:14px;background:var(--ink);color:var(--bg)}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4}
+.groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.groups button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.groups button[aria-pressed=true]{background:var(--on);color:#1a1600;border-color:var(--on)}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1><svg width="22" height="22" viewBox="0 0 512 512" aria-hidden="true"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#ffd23f"/></svg>Світло</h1>
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#ffd23f"/></svg>Світло</div>
+    <button class="where" id="where" aria-label="Змінити адресу"></button>
+    <button class="iconbtn" id="openSettings" aria-label="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
 
-<style>
-.groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.groups button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
-.groups button[aria-pressed=true]{background:var(--on);color:#1a1600;border-color:var(--on)}
-.hint{color:var(--mut);font-size:14px;margin:8px 0 0}
-</style>
-<div class="groups" id="groups" role="group" aria-label="Ваша група"></div>
-<p class="hint" id="hint">Оберіть свою групу. Дізнатись її можна на poweron.loe.lviv.ua за адресою.</p>
+  <main>
+    <section class="card hero rise" id="hero" aria-live="polite"><div class="state">Завантаження…</div></section>
+    <div class="notes" id="notes"></div>
 
-<style>
-.status{margin-top:18px;border-radius:24px;padding:24px 20px;background:var(--card);display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;border:1px solid var(--line)}
-.bulb{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:var(--off);transition:.4s}
-.bulb svg{width:46px;height:46px}
-.bulb path{fill:#fff;transition:.4s}.on .bulb path{fill:#1a1600}
-.on .bulb{background:var(--on);box-shadow:0 0 60px -6px var(--glow)}
-.state{font:800 clamp(22px,6vw,30px)/1.05 Unbounded,sans-serif}
-.on .state{color:var(--onink)}
-.until{color:var(--mut);margin-top:6px}
-.count{font:600 clamp(26px,8vw,36px)/1 Unbounded,sans-serif;margin-top:8px;font-variant-numeric:tabular-nums}
-</style>
-<div class="status" id="status"><div class="bulb"><svg viewBox="0 0 512 512"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#14161f"/></svg></div><div><div class="state" id="state">Завантаження…</div><div class="count" id="count"></div><div class="until" id="until"></div></div></div>
+    <section class="card day rise" style="animation-delay:.08s" aria-label="Графік на день">
+      <div class="seg" id="tabs" role="tablist"></div>
+      <div id="dayBody"></div>
+    </section>
 
-<style>
-.tabs{display:flex;gap:6px;margin:22px 0 12px}
-.tabs button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:600}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
-.bar{position:relative;height:44px;border-radius:12px;background:var(--on);overflow:hidden}
-.bar i{position:absolute;top:0;bottom:0;background:var(--off)}
-.bar b{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--card)}
-.ticks{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:4px}
-.list{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
-.list li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--offbg);color:var(--offink);transition:.3s}
-.list .ic{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--off);color:var(--off)}
-.list .ic svg{width:20px;height:20px}
-.list .t{flex:1;font:600 clamp(16px,4.6vw,19px) Unbounded,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
-.list .d{white-space:nowrap;font-size:14px;font-weight:500;padding:5px 11px;border-radius:99px;background:var(--card);color:var(--mut)}
-.list li.now{background:var(--off);color:#fff;box-shadow:0 10px 24px -12px var(--off)}
-.list li.now .ic{background:#5d6488;color:#5d6488}
-.list li.now .d{background:var(--on);color:#1a1600;font-weight:700}
-.list li.past{opacity:.45}
-.list li.past .t{text-decoration:line-through;text-decoration-thickness:2px}
-.empty{color:var(--mut);padding:14px 0}
-</style>
-<div class="tabs" id="tabs" role="tablist"></div>
-<div id="day"></div>
+    <details class="card all rise" style="animation-delay:.14s" id="allBox">
+      <summary id="allTitle">Усі групи</summary>
+      <div class="rows" id="all"></div>
+    </details>
 
-<style>
-.all{display:grid;gap:8px}
-.row{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:center;font-weight:700;font-size:14px}
-.row .bar{height:20px;border-radius:6px}
-.row.me{color:var(--onink)}
-.legend{display:flex;gap:16px;color:var(--mut);font-size:13px;margin-top:10px}
-.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--on)}
-.legend span+span::before{background:var(--off)}
-.meta{color:var(--mut);font-size:13px;margin-top:26px;line-height:1.6}
-.meta a{color:var(--ink)}
-.demo{background:var(--demobg);color:var(--demoink);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px;display:none}
-.refresh{margin-top:12px;height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
-</style>
-<h2 id="allTitle">Усі групи</h2>
-<div class="all" id="all"></div>
-<div class="legend"><span>Світло є</span><span>Відключення</span></div>
-<div class="demo" id="demo"></div>
-<button class="refresh" id="refresh">Оновити</button>
-<div class="meta" id="meta"></div>
+    <footer class="meta">
+      <div id="meta"></div>
+      <button class="refresh" id="refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Оновити</span></button>
+    </footer>
+  </main>
 </div>
 
-<script>
-{
-// Якщо задеплоїш worker/worker.js - встав сюди адресу, напр. 'https://svitlo.твій-нік.workers.dev'
-const PROXY = '';
-const API = 'https://api.loe.lviv.ua/api/menu_items/';
-const OFF_ICON = '<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#fff"/><path d="M120 120 392 392" stroke="currentColor" stroke-width="84" stroke-linecap="round"/><path d="M120 120 392 392" stroke="#fff" stroke-width="34" stroke-linecap="round"/></svg>';
-const GROUPS = ['1.1','1.2','2.1','2.2','3.1','3.2','4.1','4.2','5.1','5.2','6.1','6.2'];
-// Збережена копія графіка за 08.12.2026 - показується лише якщо жодне джерело недоступне
-const DEMO = {fetchedAt:'2026-12-08T07:26:00+02:00',demo:true,
- today:{date:'08.12.2026',updated:'07:26 08.12.2026',groups:{'1.1':[['06:00','07:30'],['08:00','09:00'],['16:00','20:00']],'1.2':[['12:00','16:00'],['19:30','23:00']],'2.1':[['09:00','12:30'],['19:30','22:30']],'2.2':[['12:30','16:30'],['22:30','24:00']],'3.1':[['09:00','12:30'],['16:30','19:30']],'3.2':[['12:30','15:30'],['19:30','22:30']],'4.1':[['12:00','16:00'],['22:30','24:00']],'4.2':[['09:00','12:30'],['20:00','23:00']],'5.1':[['06:00','07:00'],['08:00','09:00'],['12:30','16:00'],['23:00','24:00']],'5.2':[['06:00','07:00'],['08:00','09:00'],['15:30','20:00']],'6.1':[['16:00','19:30'],['23:00','24:00']],'6.2':[['16:00','19:30']]}},
- tomorrow:null};
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="grab"></div>
+    <h2 id="setTitle">Налаштування</h2>
 
-const $ = id => document.getElementById(id);
-const store = {get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const mins = t => {const [h,m]=t.split(':').map(Number);return h*60+m};
-const hm = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const dstr = d => String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();
-const dur = m => (m>=60?Math.floor(m/60)+' год ':'')+(m%60?m%60+' хв':'');
+    <h3>Ваша адреса</h3>
+    <p>Вкажіть її один раз. Додаток запам'ятає адресу на цьому телефоні.</p>
+    <div id="addrNow"></div>
+    <div id="cityStep">
+      <label class="field">Населений пункт<input id="cityQ" type="search" placeholder="Напр. Жовква" autocomplete="off" autocapitalize="words" enterkeyhint="search"></label>
+      <ul class="pick" id="cityList"></ul>
+    </div>
+    <div id="streetStep" hidden>
+      <div id="cityChosen"></div>
+      <label class="field" id="streetField">Вулиця<input id="streetQ" type="search" placeholder="Напр. Львівська" autocomplete="off" autocapitalize="words" enterkeyhint="search"></label>
+      <ul class="pick" id="streetList"></ul>
+    </div>
+    <div id="houseStep" hidden>
+      <div id="streetChosen"></div>
+      <label class="field">Будинок<input id="houseQ" type="text" placeholder="Напр. 40 або 12а" autocomplete="off" enterkeyhint="done"></label>
+      <button class="btn" id="findGroup">Знайти мою групу</button>
+    </div>
+    <div class="msg" id="addrMsg" role="status"></div>
+    <button class="btn" id="saveAddr" hidden>Зберегти адресу</button>
 
-function parseRaw(html){
-  if(!html||!html.trim()) return null;
-  const lines=html.replace(/<\/(p|div|li)>|<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').split('\n').map(s=>s.trim()).filter(Boolean);
-  const o={date:null,updated:null,groups:{}};
-  for(const l of lines){
-    const u=l.match(/станом на\s*(\d{1,2}:\d{2})\s*(\d{2}\.\d{2}\.\d{4})/i); if(u){o.updated=u[1]+' '+u[2];continue}
-    const d=l.match(/на\s*(\d{2}\.\d{2}\.\d{4})/); if(d&&!o.date&&!/Група/.test(l)){o.date=d[1];continue}
-    const g=l.match(/Група\s*(\d\.\d)/);
-    if(g) o.groups[g[1]]=[...l.matchAll(/(\d{1,2}:\d{2})\s*до\s*(\d{1,2}:\d{2})/g)].map(m=>[m[1].padStart(5,'0'),m[2].padStart(5,'0')]);
-  }
-  return Object.keys(o.groups).length?o:null;
-}
-async function getJSON(url){
-  const c=new AbortController();const t=setTimeout(()=>c.abort(),7000);
-  try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}
-}
-async function fromApi(base,q){
-  const [a,b]=await Promise.all([238,256].map(id=>getJSON(q?base+'?id='+id:base+id)));
-  return {fetchedAt:new Date().toISOString(),today:parseRaw(a.rawHtml||a.rawMobileHtml),tomorrow:parseRaw(b.rawHtml||b.rawMobileHtml),src:'API Львівобленерго'};
-}
-async function load(){
-  const tries=[];
-  if(PROXY) tries.push(()=>fromApi(PROXY,true));
-  tries.push(()=>fromApi(API,false));
-  tries.push(async()=>({...(await getJSON('data/schedule.json?'+Date.now())),src:'GitHub (оновлюється кожні ~20 хв)'}));
-  for(const t of tries){try{const d=await t();if(d.today||d.tomorrow){store.set('svitlo-data',JSON.stringify(d));return d}}catch{}}
-  const cached=store.get('svitlo-data');
-  if(cached){try{return {...JSON.parse(cached),src:'збережена копія (немає інтернету)'}}catch{}}
-  return {...DEMO,src:'демо'};
-}
+    <h3>Група вручну</h3>
+    <p>Якщо знаєте свою групу або пошук не спрацював.</p>
+    <div class="groups" id="groups" role="group" aria-label="Група"></div>
 
-let data=null, group=store.get('svitlo-group')||'', tab=0;
-function days(){
-  const now=new Date(),t=dstr(now),tm=new Date(now);tm.setDate(tm.getDate()+1);const tt=dstr(tm);
-  const list=[data.today,data.tomorrow].filter(Boolean);
-  const uniq=[...new Map(list.map(d=>[d.date,d])).values()];
-  return uniq.map(d=>({...d,label:d.date===t?'Сьогодні':d.date===tt?'Завтра':d.date,isToday:d.date===t,isTomorrow:d.date===tt}));
-}
-function barHTML(ranges,nowMin){
-  return (ranges||[]).map(([a,b])=>`<i style="left:${mins(a)/14.4}%;width:${(mins(b)-mins(a))/14.4}%"></i>`).join('')+(nowMin!=null?`<b style="left:calc(${nowMin/14.4}% - 1px)"></b>`:'');
-}
-function status(){
-  const el=$('status');
-  if(!group){$('state').textContent='Оберіть групу';$('count').textContent='';$('until').textContent='';el.className='status';return}
-  const ds=days(),today=ds.find(d=>d.isToday),tom=ds.find(d=>d.isTomorrow);
-  const now=new Date(),n=now.getHours()*60+now.getMinutes();
-  if(!today||!today.groups[group]){$('state').textContent='Немає даних на сьогодні';$('count').textContent='';$('until').textContent='Графік ще не опубліковано або група не вказана';el.className='status';return}
-  // інтервали на дві доби у хвилинах від сьогоднішньої півночі
-  const iv=[...today.groups[group].map(([a,b])=>[mins(a),mins(b)]),...((tom&&tom.groups[group])||[]).map(([a,b])=>[mins(a)+1440,mins(b)+1440])];
-  const merged=[];for(const r of iv.sort((x,y)=>x[0]-y[0])){const l=merged.at(-1);if(l&&r[0]<=l[1])l[1]=Math.max(l[1],r[1]);else merged.push([...r])}
-  const cur=merged.find(([a,b])=>n>=a&&n<b),next=merged.find(([a])=>a>n);
-  const fmt=m=>m>=1440?(m===1440?'24:00':'завтра '+hm(m-1440)):hm(m);
-  if(cur){el.className='status';$('state').textContent='Світла немає';$('count').textContent=dur(cur[1]-n);$('until').textContent='Увімкнуть о '+fmt(cur[1])+(tom||cur[1]<1440?'':' (якщо завтра не буде відключень)');}
-  else{el.className='status on';$('state').textContent='Світло є';
-    if(next){$('count').textContent=dur(next[0]-n);$('until').textContent='Наступне відключення о '+fmt(next[0])}
-    else{$('count').textContent='';$('until').textContent=tom?'До кінця графіка відключень немає':'Сьогодні більше відключень немає'}}
-}
-function render(){
-  $('groups').innerHTML=GROUPS.map(g=>`<button aria-pressed="${g===group}" data-g="${g}">${g}</button>`).join('');
-  $('hint').style.display=group?'none':'';
-  const ds=days(); if(tab>=ds.length) tab=0;
-  $('tabs').innerHTML=ds.length<2&&!ds.some(d=>d.isToday)?'':ds.map((d,i)=>`<button role="tab" aria-selected="${i===tab}" data-t="${i}">${esc(d.label)}</button>`).join('')+(ds.length===1&&ds[0].isToday?'<button disabled style="opacity:.5">Завтра: ще нема</button>':'');
-  const d=ds[tab], now=new Date(), nMin=d&&d.isToday?now.getHours()*60+now.getMinutes():null;
-  if(!d){$('day').innerHTML='<p class="empty">Графік ще не опубліковано.</p>';$('all').innerHTML='';status();return}
-  if(group){
-    const r=d.groups[group];
-    $('day').innerHTML=`<div class="bar">${barHTML(r,nMin)}</div><div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`+
-      (!r?'<p class="empty">Для цієї групи в графіку немає даних.</p>':!r.length?'<p class="empty">Цього дня світло має бути весь день.</p>':
-      '<ul class="list">'+r.map(([a,b])=>{const A=mins(a),B=mins(b),st=nMin==null?'':nMin>=B?'past':nMin>=A?'now':'';
-        const lab=st==='now'?'ще '+dur(B-nMin):st==='past'?'минуло':dur(B-A);
-        return `<li class="${st}"><span class="ic">${OFF_ICON}</span><span class="t">${esc(a)} - ${esc(b)}</span><span class="d">${lab}</span></li>`}).join('')+'</ul>');
-  } else $('day').innerHTML='';
-  $('allTitle').textContent='Усі групи, '+d.label.toLowerCase();
-  $('all').innerHTML=GROUPS.filter(g=>d.groups[g]).map(g=>`<div class="row${g===group?' me':''}"><span>${g}</span><div class="bar">${barHTML(d.groups[g],nMin)}</div></div>`).join('');
-  const f=data.fetchedAt?new Date(data.fetchedAt):null;
-  $('meta').innerHTML=`Графік станом на ${esc(d.updated||'-')}. Джерело: ${esc(data.src||'-')}${f?', перевірено '+f.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):''}.<br>Офіційно: <a href="https://poweron.loe.lviv.ua/" target="_blank" rel="noopener">poweron.loe.lviv.ua</a>. Графік може змінитись протягом дня.`;
-  const demo=$('demo');demo.style.display=data.demo?'block':'none';demo.textContent='Немає зв’язку з джерелами, показано збережену демо-копію графіка за 08.12.2026.';
-  status();
-}
-$('groups').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;group=b.dataset.g;store.set('svitlo-group',group);render()});
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=+b.dataset.t;render()});
-async function refresh(){$('refresh').textContent='Оновлюю…';data=await load();$('refresh').textContent='Оновити';render()}
-$('refresh').addEventListener('click',refresh);
-const cached=store.get('svitlo-data');if(cached){try{data=JSON.parse(cached);data.src='збережена копія';render()}catch{}}
-refresh();
-setInterval(()=>data&&render(),30000);
-setInterval(refresh,10*60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-}
-</script>
+    <h3>Тема</h3>
+    <div class="seg" id="theme" role="radiogroup" aria-label="Тема">
+      <button data-v="auto" role="radio">Як у телефоні</button><button data-v="light" role="radio">Світла</button><button data-v="dark" role="radio">Темна</button>
+    </div>
+
+    <button class="btn sec" id="closeSettings">Готово</button>
+  </div>
+</div>
+
+<noscript><p style="padding:16px">Для роботи додатка потрібен JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
 </body>
 </html>

@@ -94,4 +94,5 @@ test('accidents', () => {
   assert.equal(m[0].reason, 'Інцидент');
   assert.equal(L.isoWhen('2026-12-12T00:43:45+02:00', new Date('2026-12-11T21:00:00Z')), 'завтра о 00:43');
   assert.equal(L.isoWhen('2026-12-11T23:10:00+02:00', new Date('2026-12-11T21:00:00Z')), 'о 23:10');
+  assert.equal(L.isoWhen('2026-12-11T23:10:00+02:00', new Date('2026-12-12T08:00:00Z')), 'вчора о 23:10');
 });
