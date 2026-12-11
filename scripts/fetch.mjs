@@ -1,32 +1,13 @@
 // Тягне графіки з API Львівобленерго і пише data/schedule.json
 // Запуск: node scripts/fetch.mjs
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { parseRaw } from '../logic.js';
 
 const API = 'https://api.loe.lviv.ua/api/menu_items/';
 const ITEMS = { today: 238, tomorrow: 256 };
 
-export function parseRaw(html) {
-  if (!html || !html.trim()) return null;
-  const text = html
-    .replace(/<\/(p|div|li)>|<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ');
-  const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
-  const out = { date: null, updated: null, groups: {} };
-  for (const line of lines) {
-    const upd = line.match(/станом на\s*(\d{1,2}:\d{2})\s*(\d{2}\.\d{2}\.\d{4})/i);
-    if (upd) { out.updated = `${upd[1]} ${upd[2]}`; continue; }
-    const d = line.match(/на\s*(\d{2}\.\d{2}\.\d{4})/);
-    if (d && !out.date && !/Група/.test(line)) { out.date = d[1]; continue; }
-    const g = line.match(/Група\s*(\d\.\d)/);
-    if (g) {
-      const ranges = [...line.matchAll(/(\d{1,2}:\d{2})\s*до\s*(\d{1,2}:\d{2})/g)]
-        .map(m => [m[1].padStart(5, '0'), m[2].padStart(5, '0')]);
-      out.groups[g[1]] = ranges; // [] = світло є весь день
-    }
-  }
-  return Object.keys(out.groups).length ? out : null;
-}
+// Розбір графіка спільний зі сторінкою: logic.js
+export { parseRaw };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
