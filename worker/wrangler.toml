@@ -1,0 +1,4 @@
+# Конфіг для деплою воркера командою: npx wrangler deploy (з папки worker)
+name = "svitlo"
+main = "worker.js"
+compatibility_date = "2026-12-01"
