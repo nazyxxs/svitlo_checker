@@ -4,7 +4,7 @@
 //  - дані (data/*.json): ЗАВЖДИ мережа без HTTP-кешу, кеш SW лише як запасний варіант;
 //  - ключ кешу без ?query, щоб кеш не роздувався від ?t=... (раніше кожен запит лягав окремим записом);
 //  - старі версії кешу видаляються при активації.
-const VERSION = 'svitlo-v5';
+const VERSION = 'svitlo-v6';
 const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'config.js', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
@@ -57,5 +57,32 @@ self.addEventListener('fetch', e => {
       }
       throw err;
     }
+  })());
+});
+
+// ---------- Сповіщення ----------
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.title || 'Світло', {
+      body: d.body || '',
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      icon: 'icon-192.png',
+      data: { url: d.url || self.registration.scope }
+    });
+    // Якщо додаток відкритий - хай одразу оновить графік
+    for (const c of await clients.matchAll({ type: 'window' })) c.postMessage('refresh');
+  })());
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+    return clients.openWindow(self.registration.scope);
   })());
 });

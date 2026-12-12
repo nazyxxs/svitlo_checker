@@ -206,6 +206,8 @@ export function matchAccidents(list, addr) {
     else level = 'street';
     out.push({
       level,
+      // стабільний ключ аварії, щоб не сповіщати про одну й ту саму двічі
+      key: String(idOf(a) || a['@id'] || [a.dateEvent, sid, b].join('|')),
       reason: String(a.koment || '').trim(),
       start: a.dateEvent || null,
       restore: a.datePlanIn || null,

@@ -1,4 +1,18 @@
-# Конфіг для деплою воркера командою: npx wrangler deploy (з папки worker)
+# Конфіг воркера. Деплой іде сам із GitHub Actions (.github/workflows/worker.yml) після кожної зміни в worker/ або logic.js.
+# Вручну: cd worker && npx wrangler deploy
 name = "svitlo"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+
+# База для підписок на сповіщення. Під час першого деплою wrangler створить її сам.
+[[d1_databases]]
+binding = "DB"
+database_name = "svitlo-push"
+
+# Щохвилини: перевірка графіка, нагадування, аварії, надсилання сповіщень
+[triggers]
+crons = ["* * * * *"]
+
+# Логи в панелі Cloudflare (Workers & Pages -> svitlo -> Logs)
+[observability]
+enabled = true

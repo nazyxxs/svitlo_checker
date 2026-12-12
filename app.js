@@ -235,7 +235,7 @@ function renderNotes() {
     if (a.level === 'street') notes.push(`<div class="note">Аварія поруч: <b>${esc(a.street)}, буд. ${esc(a.buildings)}</b>${esc(back)}.${a.reason ? ' Причина: ' + esc(a.reason) + '.' : ''}</div>`);
     else notes.push(`<div class="note">Аварійне відключення в населеному пункті${esc(back)}.${a.reason ? ' Причина: ' + esc(a.reason) + '.' : ''}</div>`);
   }
-  $('notes').innerHTML = notes.join('');
+  $('notes').innerHTML = notes.join('') + pushHint();
 }
 
 function trackHTML(ranges, nowMin, hours) {
@@ -357,6 +357,7 @@ function openSettings() {
     ? `<div class="chosen"><span>${esc(a.city)}, ${esc(a.street)}, ${esc(a.house)}<small>Група ${esc(S.group || '-')}${a.groupSource === 'manual' ? ' (вибрано вручну)' : ''}</small></span></div><p>Щоб змінити, введіть нову адресу:</p>`
     : '';
   renderGroups();
+  pushMsg(''); renderPush();
   $('sheet').hidden = false;
   document.body.style.overflow = 'hidden';
 }
@@ -432,6 +433,168 @@ function saveAddr() {
   S.acc = null; S.accOk = null;
   closeSettings();
   loadAccidents(true);
+  syncPush(true);
+}
+
+// ---------- Сповіщення (Web Push через воркер) ----------
+
+const PUSH_DEFAULT = { change: true, tomorrow: true, accident: true, remind: 30 };
+const P = {
+  on: store.get('svitlo-push') === 'on',
+  prefs: { ...PUSH_DEFAULT, ...(store.json('svitlo-push-prefs') || {}) },
+  serverOk: null // null - ще не знаємо, false - воркер без бази сповіщень
+};
+
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function pushMsg(text, kind = '') { const m = $('pushMsg'); m.className = 'msg ' + kind; m.innerHTML = text; }
+
+function unb64u(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+
+async function pushApi(path, body) {
+  const r = await fetch(`${proxy}/push/${path}`, body
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : { cache: 'no-store' });
+  // 503 - воркер без бази; 404 на /push/key - старий воркер без сповіщень
+  if (r.status === 503 || (path === 'key' && r.status === 404)) { P.serverOk = false; throw new Error('push off'); }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  P.serverOk = true;
+  return r.json();
+}
+
+async function currentSub() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+function subPayload(sub) {
+  const a = S.addr || {};
+  return {
+    subscription: sub.toJSON(),
+    group: S.group || '',
+    addr: a.cityId ? { cityId: a.cityId, streetId: a.streetId, house: a.house } : null,
+    prefs: P.prefs
+  };
+}
+
+// Надсилає воркеру актуальні групу, адресу і галочки
+async function syncPush(force = false) {
+  if (!P.on || !proxy) return;
+  if (!force && Date.now() - Number(store.get('svitlo-push-sync') || 0) < 12 * 3600e3) return;
+  try {
+    const sub = await currentSub();
+    if (!sub) { P.on = false; store.set('svitlo-push', 'off'); renderPush(); return; } // дозвіл забрали в налаштуваннях
+    await pushApi('sub', subPayload(sub));
+    store.set('svitlo-push-sync', String(Date.now()));
+  } catch { /* спробуємо наступного разу */ }
+}
+
+async function pushEnable() {
+  // На iPhone дозвіл треба просити одразу після натискання, до будь-яких інших запитів
+  let perm;
+  try { perm = await Notification.requestPermission(); } catch { perm = 'denied'; }
+  if (perm !== 'granted') {
+    pushMsg('Дозвіл на сповіщення не надано. Його можна ввімкнути в налаштуваннях телефона для цього додатка або сайту.', 'err');
+    return renderPush();
+  }
+  $('pushOn').disabled = true;
+  pushMsg('Вмикаю…');
+  try {
+    const { key } = await pushApi('key');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    const want = unb64u(key);
+    const same = sub && sub.options && sub.options.applicationServerKey &&
+      new Uint8Array(sub.options.applicationServerKey).join() === want.join();
+    if (sub && !same) { await sub.unsubscribe(); sub = null; } // ключ сервера змінився
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+    await pushApi('sub', subPayload(sub));
+    P.on = true; store.set('svitlo-push', 'on'); store.set('svitlo-push-sync', String(Date.now()));
+    pushMsg('Сповіщення увімкнено.', 'ok');
+  } catch {
+    pushMsg(P.serverOk === false
+      ? 'Сповіщення ще не налаштовані на сервері (потрібна база D1 у воркері, див. README).'
+      : 'Не вдалося ввімкнути сповіщення. Перевірте інтернет і спробуйте ще раз.', 'err');
+  } finally {
+    $('pushOn').disabled = false;
+    renderPush(); render();
+  }
+}
+
+async function pushDisable() {
+  try {
+    const sub = await currentSub();
+    if (sub) {
+      await pushApi('unsub', { endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe();
+    }
+  } catch { /* все одно вимикаємо локально */ }
+  P.on = false; store.set('svitlo-push', 'off');
+  pushMsg('Сповіщення вимкнено.');
+  renderPush(); render();
+}
+
+async function pushTest() {
+  pushMsg('Надсилаю…');
+  try {
+    const sub = await currentSub();
+    if (!sub) throw new Error('no sub');
+    await pushApi('sub', subPayload(sub)); // на випадок, якщо сервер забув підписку
+    await pushApi('test', { endpoint: sub.endpoint });
+    pushMsg('Надіслано. Сповіщення має з’явитися за кілька секунд.', 'ok');
+  } catch {
+    pushMsg('Не вдалося надіслати. Спробуйте за хвилину.', 'err');
+  }
+}
+
+function pushState() {
+  if (!proxy) return 'noproxy';
+  if (P.serverOk === false) return 'noserver';
+  if (isIOS && !standalone) return 'ios-install';
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return P.on ? 'on' : 'off';
+}
+
+function renderPush() {
+  const st = pushState();
+  const info = {
+    noproxy: 'Сповіщення працюють лише з воркером (див. README).',
+    noserver: 'Сповіщення ще не налаштовані на сервері.',
+    'ios-install': 'На iPhone сповіщення працюють, лише коли додаток додано на головний екран: у Safari натисніть «Поділитися», потім «На початковий екран». Далі відкрийте додаток з головного екрана і ввімкніть сповіщення тут.',
+    unsupported: 'Цей браузер не підтримує сповіщення. На Android відкрийте сайт у Chrome.',
+    denied: 'Сповіщення заборонені для цього сайту. Дозвольте їх у налаштуваннях телефона або браузера, потім поверніться сюди.',
+    off: 'Додаток повідомить, коли змінять графік, опублікують графік на завтра, перед відключенням і при аварії на вашій адресі.',
+    on: S.group ? `Увімкнено для групи ${esc(S.group)}.` : 'Увімкнено. Вкажіть адресу або групу, щоб отримувати сповіщення про графік.'
+  }[st];
+  $('pushInfo').innerHTML = info;
+  $('pushOn').hidden = st !== 'off';
+  $('pushPrefs').hidden = st !== 'on';
+  for (const c of document.querySelectorAll('#pushPrefs [data-p]')) c.checked = !!P.prefs[c.dataset.p];
+  for (const b of document.querySelectorAll('#pushRemind [data-r]')) b.setAttribute('aria-checked', String(+b.dataset.r === P.prefs.remind));
+}
+
+function setPref(k, v) {
+  P.prefs[k] = v;
+  store.put('svitlo-push-prefs', P.prefs);
+  renderPush();
+  syncPush(true);
+}
+
+// Підказка на головному екрані, поки сповіщення не ввімкнені
+function pushHint() {
+  if (!S.group || store.get('svitlo-push-hint') === 'no') return '';
+  const st = pushState();
+  if (st !== 'off' && st !== 'ios-install') return '';
+  return '<div class="note soft">Хочете знати про зміни графіка і відключення одразу? Увімкніть сповіщення.' +
+    '<br><button class="cta" data-push-open>Налаштувати</button> <button class="ghost" data-push-hide>Не треба</button></div>';
 }
 
 // ---------- Події ----------
@@ -452,6 +615,20 @@ function bind() {
   $('houseQ').addEventListener('keydown', e => { if (e.key === 'Enter') findGroup(); });
   $('findGroup').addEventListener('click', findGroup);
   $('saveAddr').addEventListener('click', saveAddr);
+
+  $('pushOn').addEventListener('click', pushEnable);
+  $('pushOff').addEventListener('click', pushDisable);
+  $('pushTest').addEventListener('click', pushTest);
+  $('pushPrefs').addEventListener('change', e => { const c = e.target.closest('[data-p]'); if (c) setPref(c.dataset.p, c.checked); });
+  $('pushRemind').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setPref('remind', +b.dataset.r); });
+  $('notes').addEventListener('click', e => {
+    if (e.target.closest('[data-push-open]')) { openSettings(); $('pushBox').scrollIntoView({ block: 'center' }); }
+    if (e.target.closest('[data-push-hide]')) { store.set('svitlo-push-hint', 'no'); render(); }
+  });
+  // Сповіщення прийшло, поки додаток відкритий: одразу оновлюємо графік
+  navigator.serviceWorker?.addEventListener('message', e => {
+    if (e.data === 'refresh') { loadSchedule(true); loadAccidents(true); }
+  });
 
   $('sheet').addEventListener('click', e => {
     const c = e.target.closest('[data-city]');
@@ -491,7 +668,8 @@ function bind() {
       if (S.addr) { S.addr.group = S.group; S.addr.groupSource = 'manual'; store.put('svitlo-addr', S.addr); }
       if (draft.cityId) draft.group = S.group;
       dayKey = '';
-      renderGroups(); render();
+      renderGroups(); render(); renderPush();
+      syncPush(true);
       return;
     }
     const t = e.target.closest('#theme [data-v]');
@@ -515,4 +693,4 @@ bind();
 render();
 loadSchedule(true);
 loadAccidents(true);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => syncPush()).catch(() => {});
