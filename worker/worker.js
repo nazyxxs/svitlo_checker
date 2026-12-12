@@ -44,7 +44,8 @@ function json(body, status = 200, extra = {}) {
 async function upstream(url, ttl) {
   const r = await fetch(url, {
     headers: { Accept: 'application/ld+json, application/json', 'User-Agent': 'svitlo-family/1.0' },
-    cf: { cacheTtl: ttl, cacheEverything: true }
+    // Кешуємо лише успішні відповіді: помилку Львівобленерго не можна тримати в кеші добу
+    cf: { cacheTtlByStatus: { '200-299': ttl, '404': 60, '500-599': 0 }, cacheEverything: true }
   });
   if (!r.ok) return json({ error: 'upstream', status: r.status }, 502);
   return new Response(r.body, {

@@ -96,3 +96,14 @@ test('accidents', () => {
   assert.equal(L.isoWhen('2026-12-11T23:10:00+02:00', new Date('2026-12-11T21:00:00Z')), 'о 23:10');
   assert.equal(L.isoWhen('2026-12-11T23:10:00+02:00', new Date('2026-12-12T08:00:00Z')), 'вчора о 23:10');
 });
+
+test('interval across midnight in one line', () => {
+  assert.deepEqual(L.span('22:00', '02:00'), [1320, 1560]);
+  assert.deepEqual(L.span('18:00', '24:00'), [1080, 1440]);
+  const t = { date: '11.12.2026', groups: { '2.1': [['22:00', '02:00']] } };
+  const s = L.computeStatus(t, null, '2.1', 23 * 60);
+  assert.equal(s.kind, 'off');
+  assert.equal(s.when, 'завтра о 02:00');
+  assert.equal(s.uncertain, true);
+  assert.equal(L.computeStatus(t, null, '2.1', 21 * 60).when, 'о 22:00');
+});

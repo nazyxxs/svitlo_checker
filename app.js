@@ -243,7 +243,7 @@ function trackHTML(ranges, nowMin, hours) {
   if (hours) for (let i = 1; i < 24; i++) h += `<i class="hr" style="left:${pct(i * 60)}"></i>`;
   if (nowMin != null) h += `<i class="past" style="width:${pct(nowMin)}"></i>`;
   h += (ranges || []).map(([a, b], i) => {
-    const A = L.mins(a), B = L.mins(b);
+    const [A, end] = L.span(a, b), B = Math.min(end, 1440); // на шкалі доби обрізаємо до півночі
     return `<i class="blk" style="left:${pct(A)};width:${pct(B - A)};animation-delay:${i * 60}ms" title="${esc(a)} - ${esc(b)}"></i>`;
   }).join('');
   return `<div class="track">${h}</div>`;
@@ -265,7 +265,7 @@ function renderDay(d, nowMin) {
   let html = `<div class="tl">${trackHTML(r, nowMin, true)}${nowMin != null ? `<i class="nowm" id="nowm" style="left:${pct(nowMin)}"></i>` : ''}</div><div class="ticks">${ticks}</div>`;
   if (!r) html += '<p class="sub">Для цієї групи в графіку немає даних.</p>';
   else if (!r.length) html += `<div class="empty">${SUN}Цього дня відключень немає</div>`;
-  else html += '<ul class="list" id="list">' + r.map(([a, b]) => `<li data-a="${L.mins(a)}" data-b="${L.mins(b)}"><span class="ic">${OFF_ICON}</span><span class="t">${esc(a)} - ${esc(b)}</span><span class="d"></span></li>`).join('') + '</ul>';
+  else html += '<ul class="list" id="list">' + r.map(([a, b]) => `<li data-a="${L.span(a, b)[0]}" data-b="${L.span(a, b)[1]}"><span class="ic">${OFF_ICON}</span><span class="t">${esc(a)} - ${esc(b)}</span><span class="d"></span></li>`).join('') + '</ul>';
   html += '<div class="legend"><span>Світло є</span><span>Відключення</span></div>';
   $('dayBody').innerHTML = html;
   renderListState(d, nowMin);

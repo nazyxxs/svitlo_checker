@@ -29,6 +29,13 @@ export function parseRaw(html) {
 }
 
 export const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+// Інтервал у хвилинах. Якщо кінець не пізніше початку ("з 22:00 до 02:00"), відключення переходить через північ.
+export function span(a, b) {
+  const A = mins(a); let B = mins(b);
+  if (B <= A) B += 1440;
+  return [A, B];
+}
+
 export const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
 export function dur(m) {
@@ -93,8 +100,8 @@ export function pickDays(byDate, now = new Date()) {
 // Інтервали відключень групи на дві доби, у хвилинах від сьогоднішньої півночі, злиті
 export function mergedIntervals(today, tomorrow, group) {
   const iv = [
-    ...((today && today.groups[group]) || []).map(([a, b]) => [mins(a), mins(b)]),
-    ...((tomorrow && tomorrow.groups[group]) || []).map(([a, b]) => [mins(a) + 1440, mins(b) + 1440])
+    ...((today && today.groups[group]) || []).map(([a, b]) => span(a, b)),
+    ...((tomorrow && tomorrow.groups[group]) || []).map(([a, b]) => span(a, b).map(x => x + 1440))
   ].sort((x, y) => x[0] - y[0]);
   const out = [];
   for (const r of iv) {
@@ -124,7 +131,7 @@ export function computeStatus(today, tomorrow, group, nowMin) {
       kind: 'off', start: a, end: b, left: b - nowMin, when: whenText(b),
       progress: (nowMin - a) / (b - a),
       // відключення до кінця доби, а графіка на завтра ще нема - можливо, продовжиться
-      uncertain: b === 1440 && !tomorrow
+      uncertain: b >= 1440 && !tomorrow
     };
   }
   const next = iv.find(([a]) => a > nowMin);
