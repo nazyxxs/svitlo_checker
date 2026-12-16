@@ -190,6 +190,11 @@ function idOf(x) {
   return Number(x);
 }
 
+// ГПВ = графіки погодинних відключень, ГАВ = графіки аварійних відключень (теж планові, за чергами)
+export function isPlanned(reason) {
+  return /(?<!\p{L})(ГПВ|ГАВ)(?!\p{L})|графік/iu.test(String(reason || ''));
+}
+
 // Повертає аварії, що стосуються адреси: level 'house' (точно ваш будинок або вся вулиця),
 // 'street' (ваша вулиця, інші будинки), 'city' (населений пункт без вулиці)
 export function matchAccidents(list, addr) {
@@ -206,8 +211,10 @@ export function matchAccidents(list, addr) {
     else level = 'street';
     out.push({
       level,
-      // стабільний ключ аварії, щоб не сповіщати про одну й ту саму двічі
-      key: String(idOf(a) || a['@id'] || [a.dateEvent, sid, b].join('|')),
+      // Ключ без id і часу: Львівобленерго буває перестворює той самий запис з новим id
+      key: [sid || 0, b, String(a.koment || '').trim()].join('|'),
+      // "Застосування ГПВ" - це відключення за графіком, а не аварія
+      planned: isPlanned(a.koment),
       reason: String(a.koment || '').trim(),
       start: a.dateEvent || null,
       restore: a.datePlanIn || null,

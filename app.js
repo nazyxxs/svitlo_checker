@@ -185,7 +185,7 @@ function freshLine() {
 let heroKey = '';
 function renderHero(p) {
   const hero = $('hero');
-  const mine = (S.acc || []).find(x => x.level === 'house');
+  const mine = (S.acc || []).find(x => x.level === 'house' && !x.planned);
   const st = L.computeStatus(p.today, p.tomorrow, S.group, p.nowMin);
   let cls = '', html = '';
 
@@ -230,6 +230,16 @@ function renderHero(p) {
 function renderNotes() {
   const notes = [];
   for (const a of S.acc || []) {
+    if (a.planned) {
+      // Відключення за графіком: показуємо лише якщо за нашим графіком світло зараз мало б бути
+      const p = L.pickDays(S.days);
+      const st = L.computeStatus(p.today, p.tomorrow, S.group, p.nowMin);
+      if (a.level === 'house' && st.kind === 'on') {
+        const back = a.restore ? ', орієнтовно до ' + L.isoWhen(a.restore).replace(/^о /, '') : '';
+        notes.push(`<div class="note soft">За даними Львівобленерго, на вашій адресі зараз відключення за графіком${esc(back)}.</div>`);
+      }
+      continue;
+    }
     if (a.level === 'house') continue;
     const back = a.restore ? ', орієнтовно відновлять ' + L.isoWhen(a.restore) : '';
     if (a.level === 'street') notes.push(`<div class="note">Аварія поруч: <b>${esc(a.street)}, буд. ${esc(a.buildings)}</b>${esc(back)}.${a.reason ? ' Причина: ' + esc(a.reason) + '.' : ''}</div>`);

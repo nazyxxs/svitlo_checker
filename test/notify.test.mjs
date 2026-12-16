@@ -54,7 +54,7 @@ test('accident messages only for own house', () => {
   ];
   const m = accidentMessages(list, { cityId: 1, streetId: 2, house: '9' }, new Date('2026-12-12T10:00:00Z'));
   assert.equal(m.length, 1);
-  assert.equal(m[0].key, '5');
+  assert.equal(m[0].key, '12.12.2026:2|7, 9|Пошкодження кабелю');
   assert.equal(m[0].msg.body, 'Шевченка, буд. 7, 9. Орієнтовно відновлять о 18:30. Причина: Пошкодження кабелю');
 });
 
@@ -67,4 +67,20 @@ test('push endpoint whitelist and encryption size', async () => {
   const pub = Buffer.from(await crypto.subtle.exportKey('raw', ua.publicKey)).toString('base64url');
   const body = await encrypt('hi', pub, Buffer.alloc(16, 1).toString('base64url'));
   assert.equal(body.length, 16 + 4 + 1 + 65 + 2 + 1 + 16);
+});
+
+test('ГПВ is a scheduled outage, not an accident', async () => {
+  const L = await import('../logic.js');
+  assert.ok(L.isPlanned('Застосування ГПВ'));
+  assert.ok(L.isPlanned('Застосування ГАВ'));
+  assert.ok(!L.isPlanned('Пошкодження кабелю'));
+  assert.ok(!L.isPlanned('вул. Гаврилюка'));
+  const list = [{ id: 1, city: { id: 1 }, street: { id: 2, name: 'Грінченка' }, buildingNames: '', koment: 'Застосування ГПВ' }];
+  assert.equal(L.matchAccidents(list, { cityId: 1, streetId: 2, house: '9' })[0].planned, true);
+  assert.deepEqual(accidentMessages(list, { cityId: 1, streetId: 2, house: '9' }), []);
+  // той самий запис з новим id - той самий ключ, повторного сповіщення не буде
+  const a = [{ id: 7, city: { id: 1 }, street: { id: 2 }, buildingNames: '9', koment: 'Інцидент' }];
+  const b = [{ ...a[0], id: 8 }];
+  const now = new Date('2026-12-12T10:00:00Z');
+  assert.equal(accidentMessages(a, { cityId: 1, streetId: 2, house: '9' }, now)[0].key, accidentMessages(b, { cityId: 1, streetId: 2, house: '9' }, now)[0].key);
 });

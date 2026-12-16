@@ -65,13 +65,14 @@ export function dueReminders(today, tomorrow, group, nowMin, remind, tomorrowDat
 
 // Аварія саме на адресі (будинок або вся вулиця)
 export function accidentMessages(list, addr, now = new Date()) {
-  return L.matchAccidents(list, addr).filter(a => a.level === 'house').map(a => {
+  const day = L.kyiv(now).date; // одна аварія = одне сповіщення за добу, навіть якщо змінять час відновлення
+  return L.matchAccidents(list, addr).filter(a => a.level === 'house' && !a.planned).map(a => {
     const parts = [];
     if (a.street) parts.push(a.street + (a.buildings ? `, буд. ${a.buildings}` : ''));
     parts.push(a.restore ? `Орієнтовно відновлять ${L.isoWhen(a.restore, now)}.` : 'Час відновлення не вказано.');
     if (a.reason) parts.push(`Причина: ${a.reason}`);
     return {
-      key: a.key,
+      key: day + ':' + a.key,
       msg: { title: 'Аварійне відключення на вашій адресі', body: parts.join('. ').replace(/\.\./g, '.'), tag: 'accident' }
     };
   });
