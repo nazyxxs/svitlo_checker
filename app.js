@@ -1,6 +1,7 @@
 // Сторінка "Світло". Логіка без DOM - у logic.js, адреса воркера - у config.js.
 import { PROXY } from './config.js';
 import * as L from './logic.js';
+import { isFestive, setFestive, tapLogo } from './festive.js';
 
 const SCHEDULE_API = 'https://api.loe.lviv.ua/api/menu_items/';
 const POWER_API = 'https://power-api.loe.lviv.ua/api/';
@@ -161,7 +162,7 @@ function dayList() {
 function renderWhere() {
   const a = S.addr, g = S.group;
   if (a && a.street) {
-    $('where').innerHTML = `<b>${esc(a.city)}, ${esc(a.street)} ${esc(a.house)}</b>${g ? `<span class="g">${esc(g)}</span>` : ''}`;
+    $('where').innerHTML = `<span class="adr"><b>${esc(a.street)}, ${esc(a.house)}</b><small>${esc(a.city)}</small></span>${g ? `<span class="g">${esc(g)}</span>` : ''}`;
   } else if (g) {
     $('where').innerHTML = `<b>Група</b><span class="g">${esc(g)}</span>`;
   } else {
@@ -221,6 +222,7 @@ function renderHero(p) {
   }
   if (st.kind !== 'nogroup') html += freshLine();
   hero.className = 'card hero ' + cls;
+  document.body.dataset.power = cls; // гірлянда світиться лише при 'on'
   const key = cls + '|' + st.kind + '|' + (mine ? 1 : 0);
   if (key !== heroKey && heroKey) { hero.classList.remove('swap'); void hero.offsetWidth; hero.classList.add('swap'); }
   heroKey = key;
@@ -319,7 +321,15 @@ function renderMeta() {
   $('meta').innerHTML = h;
 }
 
+function renderFestive() {
+  const season = isFestive(L.kyiv().date), on = store.get('svitlo-festive') !== 'off';
+  $('festiveBox').hidden = !season;
+  $('festive').checked = on;
+  setFestive(season && on);
+}
+
 function render() {
+  renderFestive();
   const p = dayList();
   renderWhere();
   renderHero(p);
@@ -619,6 +629,8 @@ function bind() {
   $('refresh').addEventListener('click', () => { loadSchedule(true); loadAccidents(true); });
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { S.tab = +b.dataset.t; render(); } });
   $('allBox').addEventListener('toggle', render);
+  $('brand').addEventListener('click', tapLogo);
+  $('festive').addEventListener('change', e => { store.set('svitlo-festive', e.target.checked ? 'on' : 'off'); renderFestive(); });
 
   $('cityQ').addEventListener('input', e => searchCities(e.target.value.trim()));
   $('streetQ').addEventListener('input', e => searchStreets(e.target.value.trim()));

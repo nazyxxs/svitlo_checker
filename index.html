@@ -68,6 +68,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .brand{display:flex;align-items:center;gap:8px;font:800 19px/1 Unbounded,sans-serif;flex:none}
 .brand svg{width:24px;height:24px}
 .where{flex:1;display:flex;align-items:center;gap:6px;justify-content:flex-end;min-height:44px;padding:0 4px;color:var(--mut);font-size:14px;text-align:right}
+.where .adr{display:grid;line-height:1.25}
+.where small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .where b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .where .g{flex:none;padding:3px 9px;border-radius:99px;background:var(--onSoft);color:var(--onInk);font-weight:700}
 .iconbtn{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
@@ -143,6 +145,13 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;background:var(--track)}
 .legend span+span::before{background:var(--off)}
 
+@media (max-width:430px){
+  /* Вузький екран: тривалість завжди під годинами, усі рядки однакові */
+  .list li{display:grid;grid-template-columns:34px 1fr;gap:3px 12px}
+  .list .ic{grid-row:span 2}
+  .list .d,.list li.now .d{justify-self:start;margin:0;padding:0;background:none}
+  .list li.now .d{color:var(--on)}
+}
 /* Усі групи */
 details.all{margin-top:14px;padding:4px 16px}
 details.all summary{list-style:none;min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer}
@@ -199,16 +208,41 @@ details[open].all summary::after{transform:rotate(-135deg)}
 .seg.remind button{font-size:14px}
 .note .cta{margin-top:10px;min-height:44px;padding:0 16px}
 .note .ghost{min-height:44px;color:inherit}
+.seg#theme button{font-size:14px;white-space:nowrap;padding:0 4px}
+/* Різдвяний настрій (festive.js) */
+.brand{padding:10px 0;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.garland:empty{display:none}
+.garland{margin:-8px 0 6px}
+.garland svg{display:block;width:100%;height:auto;overflow:visible}
+.garland path{fill:none;stroke:var(--mut);stroke-width:1;opacity:.6}
+.garland rect{fill:var(--mut)}
+.garland .lamp{fill:var(--off);opacity:.55;transition:fill .8s,opacity .8s}
+.garland .halo{fill:var(--c);opacity:0;transition:opacity .8s}
+[data-power=on] .garland .lamp{fill:var(--c);opacity:1}
+[data-power=on] .garland .halo{opacity:.22;animation:twinkle 6s ease-in-out var(--d) infinite}
+@keyframes twinkle{0%,100%{opacity:.08}50%{opacity:.34}}
+.snow{position:fixed;inset:0;z-index:5;overflow:hidden;pointer-events:none;--flake:#9db8dc}
+:root[data-theme=dark] .snow{--flake:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .snow{--flake:#fff}}
+.snow i{position:absolute;top:-10px;width:var(--s);height:var(--s);border-radius:50%;background:var(--flake);opacity:var(--o);animation:snow linear infinite}
+@keyframes snow{to{transform:translate3d(var(--x),105vh,0)}}
+.star{position:fixed;left:0;top:0;z-index:20;width:64px;height:64px;pointer-events:none;visibility:hidden}
+.star.fly{visibility:visible;animation:fly 3.2s ease-in-out both}
+@keyframes fly{from{transform:translate3d(-80px,38vh,0) rotate(-40deg)}50%{transform:translate3d(calc(50vw - 32px),9vh,0) rotate(60deg)}to{transform:translate3d(calc(100vw + 20px),30vh,0) rotate(170deg)}}
+.wish{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:20;max-width:420px;margin:0 auto;padding:16px 18px;border-radius:18px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center;pointer-events:none;opacity:0;transform:translateY(16px);transition:opacity .4s,transform .4s}
+.wish.show{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.snow,.star{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#ffd23f"/></svg>Світло</div>
+    <div class="brand" id="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M286 88 150 290h92l-22 134 142-210h-94z" fill="#ffd23f"/></svg>Світло</div>
     <button class="where" id="where" aria-label="Змінити адресу"></button>
     <button class="iconbtn" id="openSettings" aria-label="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
 
+  <div class="garland" id="garland"></div>
   <main>
     <section class="card hero rise" id="hero" aria-live="polite"><div class="state">Завантаження…</div></section>
     <div class="notes" id="notes"></div>
@@ -230,6 +264,9 @@ details[open].all summary::after{transform:rotate(-135deg)}
   </main>
 </div>
 
+<div class="snow" id="snow" aria-hidden="true"></div>
+<svg class="star" id="star" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32.0,2.0 36.6,20.9 46.1,17.9 43.1,27.4 62.0,32.0 43.1,36.6 46.1,46.1 36.6,43.1 32.0,62.0 27.4,43.1 17.9,46.1 20.9,36.6 2.0,32.0 20.9,27.4 17.9,17.9 27.4,20.9" fill="#ffd23f"/><circle cx="32" cy="32" r="8" fill="#d9442b"/><circle cx="32" cy="32" r="3.5" fill="#fff4cc"/></svg>
+<div class="wish" id="wish" role="status"></div>
 <div class="sheet" id="sheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="grab"></div>
@@ -283,6 +320,10 @@ details[open].all summary::after{transform:rotate(-135deg)}
       <button data-v="auto" role="radio">Як у телефоні</button><button data-v="light" role="radio">Світла</button><button data-v="dark" role="radio">Темна</button>
     </div>
 
+    <div id="festiveBox" hidden>
+      <h3>Свята</h3>
+      <label class="opt"><input type="checkbox" id="festive"><span>Різдвяний настрій<small>Гірлянда і легкий сніг</small></span></label>
+    </div>
     <button class="btn sec" id="closeSettings">Готово</button>
   </div>
 </div>

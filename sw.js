@@ -4,8 +4,8 @@
 //  - дані (data/*.json): ЗАВЖДИ мережа без HTTP-кешу, кеш SW лише як запасний варіант;
 //  - ключ кешу без ?query, щоб кеш не роздувався від ?t=... (раніше кожен запит лягав окремим записом);
 //  - старі версії кешу видаляються при активації.
-const VERSION = 'svitlo-v7';
-const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'config.js', 'manifest.webmanifest',
+const VERSION = 'svitlo-v8';
+const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'festive.js', 'config.js', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {

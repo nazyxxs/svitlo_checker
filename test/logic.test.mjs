@@ -107,3 +107,9 @@ test('interval across midnight in one line', () => {
   assert.equal(s.uncertain, true);
   assert.equal(L.computeStatus(t, null, '2.1', 21 * 60).when, 'о 22:00');
 });
+
+test('festive season', async () => {
+  const { isFestive } = await import('../festive.js');
+  for (const d of ['06.12.2026', '25.12.2026', '01.01.2027', '14.01.2027']) assert.ok(isFestive(d), d);
+  for (const d of ['05.12.2026', '15.01.2027', '10.07.2027']) assert.ok(!isFestive(d), d);
+});
