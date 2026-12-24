@@ -113,3 +113,36 @@ test('festive season', async () => {
   for (const d of ['06.12.2026', '25.12.2026', '01.01.2027', '14.01.2027']) assert.ok(isFestive(d), d);
   for (const d of ['05.12.2026', '15.01.2027', '10.07.2027']) assert.ok(!isFestive(d), d);
 });
+
+test('readItem: empty, broken, normal', () => {
+  assert.deepEqual(L.readItem({ rawHtml: '', rawMobileHtml: '' }), { day: null, broken: false });
+  assert.deepEqual(L.readItem({ rawHtml: '<p>Група перша: 18-20</p>' }), { day: null, broken: true });
+  assert.equal(L.readItem({ rawHtml: HTML }).day.date, '12.12.2026');
+});
+
+test('applyLive: withdrawn schedule is dropped', () => {
+  const noon = new Date('2026-12-24T10:00:00Z'); // 12:00 за Києвом
+  const d = (date, updated = '10:00 ' + date) => ({ date, updated, groups: { '6.2': [['18:00', '20:00']] } });
+  const t = d('24.12.2026'), n = d('25.12.2026');
+  const saved = { '24.12.2026': t, '25.12.2026': n };
+  // усе порожнє: старе прибрано
+  assert.deepEqual(L.applyLive(saved, null, null, noon), { days: {}, noSchedule: true });
+  // сьогодні немає, завтра є
+  assert.deepEqual(L.applyLive({}, null, n, noon), { days: { '25.12.2026': n }, noSchedule: true });
+  // графік є
+  assert.deepEqual(L.applyLive({}, t, null, noon), { days: { '24.12.2026': t }, noSchedule: false });
+  // сайт ще показує вчорашній день: це не "графіка немає", збережене лишається
+  const old = d('23.12.2026');
+  assert.equal(L.applyLive({}, old, null, noon).noSchedule, false);
+  assert.equal(L.applyLive({ '24.12.2026': t }, old, null, noon).days['24.12.2026'], t);
+  // 00:10 за Києвом: сайт переносить завтра в сьогодні
+  const night = new Date('2026-12-23T22:10:00Z');
+  assert.deepEqual(L.applyLive({ '24.12.2026': t }, null, null, night), { days: { '24.12.2026': t }, noSchedule: false });
+});
+
+test('status: no schedule published', () => {
+  assert.equal(L.computeStatus(null, null, '6.2', 600, true).kind, 'noschedule');
+  assert.equal(L.computeStatus(null, null, '6.2', 600, false).kind, 'nodata');
+  assert.equal(L.computeStatus(null, null, '', 600, true).kind, 'nogroup');
+  assert.equal(L.computeStatus(today, null, '6.2', 18 * 60, true).kind, 'off');
+});

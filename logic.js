@@ -28,6 +28,14 @@ export function parseRaw(html) {
   return Object.keys(out.groups).length ? out : null;
 }
 
+// Відповідь API -> {day, broken}. day = null і broken = false: графік не опубліковано.
+// broken: групи в тексті є, а розібрати їх не вдалося, тобто сайт змінив формат.
+export function readItem(j) {
+  const html = (j && (j.rawHtml || j.rawMobileHtml)) || '';
+  const day = parseRaw(html);
+  return { day, broken: !day && /Група/i.test(html) };
+}
+
 export const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 // Інтервал у хвилинах. Якщо кінець не пізніше початку ("з 22:00 до 02:00"), відключення переходить через північ.
 export function span(a, b) {
@@ -92,6 +100,19 @@ export function freshestByDate(days) {
   return map;
 }
 
+// Свіжа відповідь сайту (today, tomorrow - дні або null) проти збережених днів.
+// Якщо сайт прибрав графік, збережений теж прибираємо, щоб не показувати скасовані відключення.
+// noSchedule: на сьогодні графіка справді немає.
+export function applyLive(saved, today, tomorrow, now = new Date()) {
+  const { date, min } = kyiv(now), next = kyivTomorrow(now);
+  const live = freshestByDate([today, tomorrow]);
+  const days = freshestByDate([...Object.values(saved), today, tomorrow]);
+  // Першу годину після півночі сайт може ще переносити "завтра" в "сьогодні": збереженому віримо
+  if (!today && !live[date] && min >= 60) delete days[date];
+  if (!tomorrow && !live[next]) delete days[next];
+  return { days, noSchedule: !today && !days[date] };
+}
+
 export function pickDays(byDate, now = new Date()) {
   const k = kyiv(now);
   return { today: byDate[k.date] || null, tomorrow: byDate[kyivTomorrow(now)] || null, nowMin: k.min, todayDate: k.date };
@@ -120,8 +141,9 @@ export function whenText(m) {
 }
 
 // Головний стан для групи
-export function computeStatus(today, tomorrow, group, nowMin) {
+export function computeStatus(today, tomorrow, group, nowMin, noSchedule = false) {
   if (!group) return { kind: 'nogroup' };
+  if (!today && noSchedule) return { kind: 'noschedule' }; // сайт відповів, але графіка на сьогодні немає
   if (!today || !today.groups[group]) return { kind: 'nodata' };
   const iv = mergedIntervals(today, tomorrow, group);
   const cur = iv.find(([a, b]) => nowMin >= a && nowMin < b);

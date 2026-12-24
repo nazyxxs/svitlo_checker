@@ -34,6 +34,7 @@ const S = {
   days: store.json('svitlo-days') || migrateOld(),
   checkedAt: store.get('svitlo-checked') || null,  // коли востаннє вдалося отримати графік
   src: store.get('svitlo-src') || '',
+  emptyDate: store.get('svitlo-empty') || '',      // день, на який сайт підтвердив, що графіка немає
   failed: false,                                   // остання спроба оновлення не вдалась
   group: store.get('svitlo-group') || '',
   addr: store.json('svitlo-addr'),
@@ -68,7 +69,9 @@ async function getJSON(url, ms = 8000) {
 
 async function fromApi(url238, url256) {
   const [a, b] = await Promise.all([getJSON(url238), getJSON(url256)]);
-  return [L.parseRaw(a.rawHtml || a.rawMobileHtml), L.parseRaw(b.rawHtml || b.rawMobileHtml)];
+  const items = [L.readItem(a), L.readItem(b)];
+  if (items.some(x => x.broken)) throw new Error('формат');
+  return items.map(x => x.day);
 }
 
 function directPaused() {
@@ -97,8 +100,14 @@ async function loadSchedule(manual = false) {
       const ok = res.filter(r => r.status === 'fulfilled').map(r => r.value);
       if (ok.length) { got = ok.flatMap(j => [j.today, j.tomorrow]); src = 'github'; }
     }
-    if (!got || !got.some(Boolean)) throw new Error('немає даних');
-    const all = L.freshestByDate([...Object.values(S.days), ...got]);
+    if (!got || (src !== 'live' && !got.some(Boolean))) throw new Error('немає даних');
+    let all;
+    if (src === 'live') {
+      const r = L.applyLive(S.days, got[0], got[1]);
+      all = r.days;
+      S.emptyDate = r.noSchedule ? L.kyiv().date : '';
+      store.set('svitlo-empty', S.emptyDate);
+    } else all = L.freshestByDate([...Object.values(S.days), ...got]);
     // зберігаємо лише 3 найновіші дати
     const keep = Object.keys(all).sort((x, y) => L.stamp('00:00 ' + y) - L.stamp('00:00 ' + x)).slice(0, 3);
     S.days = Object.fromEntries(keep.map(k => [k, all[k]]));
@@ -148,6 +157,9 @@ async function loadAccidents(manual = false) {
 
 // ---------- Малювання ----------
 
+const noSchedule = () => S.emptyDate === L.kyiv().date;
+const statusOf = p => L.computeStatus(p.today, p.tomorrow, S.group, p.nowMin, noSchedule());
+
 const pct = m => (m / 14.4).toFixed(3) + '%';
 const timeOf = iso => iso ? L.kyiv(new Date(iso)).hm : '';
 
@@ -187,7 +199,7 @@ let heroKey = '';
 function renderHero(p) {
   const hero = $('hero');
   const mine = (S.acc || []).find(x => x.level === 'house' && !x.planned);
-  const st = L.computeStatus(p.today, p.tomorrow, S.group, p.nowMin);
+  const st = statusOf(p);
   let cls = '', html = '';
 
   const head = (state) => `<div class="head"><div class="bulb">${BOLT}</div><div class="state">${state}</div></div>`;
@@ -204,6 +216,11 @@ function renderHero(p) {
     html = head('Вкажіть свою адресу') +
       '<p class="sub">Один раз вкажіть місто, вулицю і будинок, і тут завжди буде видно, коли є світло.</p>' +
       '<button class="cta" data-open>Вказати адресу</button>';
+  } else if (st.kind === 'noschedule') {
+    cls = 'on';
+    html = head('Світло є') +
+      '<div class="when">Графіка відключень немає</div>' +
+      '<p class="sub">Львівобленерго не опублікувало графік на сьогодні, тож планових відключень не очікується.</p>';
   } else if (st.kind === 'nodata') {
     html = head('Графіка ще немає') +
       `<p class="sub">${S.failed && !Object.keys(S.days).length ? 'Немає зв’язку з інтернетом. Спробуйте пізніше.' : 'Як тільки Львівобленерго опублікує графік на сьогодні, він з’явиться тут.'}</p>`;
@@ -235,8 +252,8 @@ function renderNotes() {
     if (a.planned) {
       // Відключення за графіком: показуємо лише якщо за нашим графіком світло зараз мало б бути
       const p = L.pickDays(S.days);
-      const st = L.computeStatus(p.today, p.tomorrow, S.group, p.nowMin);
-      if (a.level === 'house' && st.kind === 'on') {
+      const st = statusOf(p);
+      if (a.level === 'house' && (st.kind === 'on' || st.kind === 'noschedule')) {
         const back = a.restore ? ', орієнтовно до ' + L.isoWhen(a.restore).replace(/^о /, '') : '';
         notes.push(`<div class="note soft">За даними Львівобленерго, на вашій адресі зараз відключення за графіком${esc(back)}.</div>`);
       }
@@ -263,14 +280,19 @@ function trackHTML(ranges, nowMin, hours) {
 
 let dayKey = '';
 function renderDay(d, nowMin) {
-  const key = [S.tab, S.group, d && d.date, d && d.updated].join('|');
+  const key = [S.tab, S.group, d && d.date, d && d.updated, noSchedule()].join('|');
   const moveNow = () => {
     const m = $('nowm'); if (m && nowMin != null) m.style.left = pct(nowMin);
     const ps = document.querySelector('.tl .past'); if (ps && nowMin != null) ps.style.width = pct(nowMin);
   };
   if (key === dayKey) { moveNow(); renderListState(d, nowMin); return; }
   dayKey = key;
-  if (!d) { $('dayBody').innerHTML = '<p class="sub">Графік ще не опубліковано.</p>'; return; }
+  if (!d) {
+    $('dayBody').innerHTML = noSchedule()
+      ? `<div class="empty" style="margin-top:0">${SUN}Сьогодні відключень за графіком немає</div>`
+      : '<p class="sub">Графік ще не опубліковано.</p>';
+    return;
+  }
   if (!S.group) { $('dayBody').innerHTML = '<p class="sub">Вкажіть адресу або групу, щоб бачити свій графік.</p>'; return; }
   const r = d.groups[S.group];
   const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24].map(h => `<span style="left:${pct(h * 60)}">${String(h).padStart(2, '0')}</span>`).join('');

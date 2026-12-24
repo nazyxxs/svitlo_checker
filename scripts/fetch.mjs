@@ -1,7 +1,7 @@
 // Тягне графіки з API Львівобленерго і пише data/schedule.json
 // Запуск: node scripts/fetch.mjs
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
-import { parseRaw } from '../logic.js';
+import { parseRaw, readItem } from '../logic.js';
 
 const API = 'https://api.loe.lviv.ua/api/menu_items/';
 const ITEMS = { today: 238, tomorrow: 256 };
@@ -22,10 +22,8 @@ async function getItem(id) {
       });
       if (!r.ok) throw new Error(`HTTP ${r.status} для ${id}`);
       const j = await r.json();
-      const html = j.rawHtml || j.rawMobileHtml || '';
-      const value = parseRaw(html);
-      // Групи в тексті є, а розібрати їх не вдалося: сайт змінив формат, про це треба знати
-      return { ok: true, value, broken: !value && /Група/i.test(html) };
+      const { day, broken } = readItem(j);
+      return { ok: true, value: day, broken };
     } catch (e) {
       lastErr = e;
       if (attempt === 0) await sleep(5000);
