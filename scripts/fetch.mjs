@@ -22,7 +22,10 @@ async function getItem(id) {
       });
       if (!r.ok) throw new Error(`HTTP ${r.status} для ${id}`);
       const j = await r.json();
-      return { ok: true, value: parseRaw(j.rawHtml || j.rawMobileHtml || '') };
+      const html = j.rawHtml || j.rawMobileHtml || '';
+      const value = parseRaw(html);
+      // Групи в тексті є, а розібрати їх не вдалося: сайт змінив формат, про це треба знати
+      return { ok: true, value, broken: !value && /Група/i.test(html) };
     } catch (e) {
       lastErr = e;
       if (attempt === 0) await sleep(5000);
@@ -36,14 +39,20 @@ export async function main() {
   let old = null;
   try { old = JSON.parse(await readFile('data/schedule.json', 'utf8')); } catch {}
   const res = { fetchedAt: new Date().toISOString(), today: null, tomorrow: null };
-  let okCount = 0;
+  let okCount = 0, broken = false;
   for (const [k, id] of Object.entries(ITEMS)) {
     const r = await getItem(id);
+    if (r.broken) broken = true;
     if (r.ok) { okCount++; res[k] = r.value; }
     else res[k] = old?.[k] ?? null; // запит не вдався - лишаємо, що було
   }
   if (!okCount) throw new Error('API недоступне, старий файл не чіпаю');
-  if (!res.today && !res.tomorrow) throw new Error('Порожня відповідь, старий файл не чіпаю');
+  if (broken) throw new Error('Львівобленерго змінило формат графіка, старий файл не чіпаю');
+  if (!res.today && !res.tomorrow) {
+    // Це не помилка: коли відключень немає, Львівобленерго може не публікувати графік
+    console.log('Графік не опубліковано, старий файл не чіпаю');
+    return;
+  }
   await mkdir('data', { recursive: true });
   // Не комітимо, якщо змінився лише час запиту
   if (old && JSON.stringify([old.today, old.tomorrow]) === JSON.stringify([res.today, res.tomorrow])) {
